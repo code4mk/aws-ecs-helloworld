@@ -99,8 +99,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             )
         return response
 
-    @app.api_route("/", methods=["GET", "HEAD"], response_class=HTMLResponse, include_in_schema=False)
-    async def index(request: Request) -> HTMLResponse:
+    def render_index(request: Request) -> HTMLResponse:
         on_ecs = request.app.state.metadata is not None
         page = INDEX_TEMPLATE.safe_substitute(
             title=html.escape(settings.app_name),
@@ -109,6 +108,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             env_class="ecs" if on_ecs else "local",
         )
         return HTMLResponse(page, headers={"Content-Security-Policy": INDEX_CSP, "Cache-Control": "no-store"})
+
+    @app.api_route("/", methods=["GET", "HEAD"], response_class=HTMLResponse, include_in_schema=False)
+    async def index(request: Request) -> HTMLResponse:
+        return render_index(request)
 
     @app.api_route("/health", methods=["GET", "HEAD"], tags=["health"])
     async def health() -> dict[str, str]:
@@ -126,6 +129,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def info(request: Request) -> dict[str, Any]:
         """Application, runtime and ECS task details as JSON."""
         return runtime_info(request)
+
+    # Registered last, so every route above still wins. A container standing in
+    # for another service is asked for that service's paths — a target group
+    # health check on /cms, /admin or any base path the real app would own —
+    # and a 404 there fails the check and has the task replaced on a loop.
+    # Answering everything is what makes this image usable as a stand-in,
+    # whatever path it is pointed at. CATCH_ALL=false restores the 404s.
+    if settings.catch_all:
+
+        @app.api_route(
+            "/{path:path}", methods=["GET", "HEAD"], response_class=HTMLResponse, include_in_schema=False
+        )
+        async def catch_all(request: Request, path: str) -> HTMLResponse:
+            return render_index(request)
 
     return app
 

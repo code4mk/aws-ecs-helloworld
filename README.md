@@ -69,6 +69,7 @@ in the task definition. The container listens on **8080** because it runs as a n
 | `/ready`    | Readiness. Returns `503` during startup and shutdown              |
 | `/api/info` | App, runtime and ECS metadata as JSON                             |
 | `/docs`     | OpenAPI UI                                                        |
+| anything else | The HTML home page, so the container answers whatever health check path it is given. `CATCH_ALL=false` returns `404` instead |
 
 ## Configuration
 
@@ -79,6 +80,7 @@ in the task definition. The container listens on **8080** because it runs as a n
 | `APP_NAME`                  | `aws-ecs-helloworld`          |
 | `LOG_LEVEL`                 | `info`                        |
 | `LOG_HEALTH_CHECKS`         | `false`                       |
+| `CATCH_ALL`                 | `true`                        |
 | `ECS_METADATA_TIMEOUT`      | `2` (seconds)                 |
 | `GRACEFUL_SHUTDOWN_TIMEOUT` | `20` (seconds)                |
 

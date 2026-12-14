@@ -73,6 +73,29 @@ def test_ready_returns_503_before_startup(monkeypatch):
     assert response.status_code == 503
 
 
+@pytest.mark.parametrize("path", ["/cms", "/cms/", "/cms/admin", "/anything/at/all", "/admin"])
+def test_catch_all_serves_index_on_any_path(client, path):
+    """A stand-in is asked for the real service's paths; a 404 there fails a health check."""
+    response = client.get(path)
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/html")
+    assert client.head(path).status_code == 200
+
+
+@pytest.mark.parametrize("path", ["/health", "/ready", "/api/info"])
+def test_real_routes_win_over_catch_all(client, path):
+    assert client.get(path).headers["content-type"].startswith("application/json")
+
+
+def test_catch_all_can_be_disabled(monkeypatch):
+    monkeypatch.delenv("ECS_CONTAINER_METADATA_URI_V4", raising=False)
+    monkeypatch.setenv("CATCH_ALL", "false")
+    with TestClient(create_app(Settings.from_env())) as client:
+        assert client.get("/cms").status_code == 404
+        assert client.get("/").status_code == 200
+        assert client.get("/health").status_code == 200
+
+
 def test_info_outside_ecs(client):
     body = client.get("/api/info").json()
     assert body["ecs"] is None
